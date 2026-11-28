@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>复访占域分析</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<main>
+<h1>复访占域分析:目标物种复访检出</h1>
+<p class="meta">
+  <a href="{{ url_for('index') }}">← 返回丰富度比较页</a>
+</p>
+
+{% if error %}
+<div class="errors">
+  <h2>提交失败,原结果保留</h2>
+  <p>{{ error }}</p>
+</div>
+{% endif %}
+{% if notice %}
+<div class="warnings" style="background:#e8f5e9;border-color:#a5d6a7;">
+  <h2 style="color:#1b5e20;">操作成功</h2>
+  <p>{{ notice }}</p>
+</div>
+{% endif %}
+
+<section class="card">
+  <h2>固定数据与目标物种</h2>
+  <p>
+    样方名册与候选字典取自内置两份 CSV(不接受替换):共 {{ roster|length }} 个样方,
+    每方固定 {{ cells }} 格;候选字典含 {{ n_species }} 个暂定种。
+  </p>
+  <form method="post" action="{{ url_for('revisit.update_target') }}" class="inline">
+    <label>目标物种:
+      <select name="target">
+        {% for t in targets %}
+        <option value="{{ t }}" {% if t == target %}selected{% endif %}>{{ t }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <button type="submit">切换目标种并重判全部样方</button>
+  </form>
+  <p class="meta">
+    判定规则(每个样方、每次复访独立):该次存在只能鉴定为目标种的记录 → <strong>1</strong>;
+    四格全部查完且所有记录均排除目标种 → <strong>0</strong>;其余情形留空。
+    同次四格可由不同队查完后合并判定。
+  </p>
+</section>
+
+<section class="card">
+  <h2>调查队提交(每队每次一版整表,重报自动替换)</h2>
+  <form method="post" action="{{ url_for('revisit.submit') }}" enctype="multipart/form-data">
+    <p>
+      <label>队名:<input type="text" name="team" required maxlength="50" placeholder="如:甲队"></label>
+      <label>复访次:
+        <select name="visit" required>
+          <option value="1">第 1 次复访</option>
+          <option value="2">第 2 次复访</option>
+        </select>
+      </label>
+    </p>
+    <p>
+      <label>格级记录 CSV(列:样地、样方号、格号、暂定种号、是否查完该格;
+        无植物记录时暂定种号留空):<br>
+      <input type="file" name="submission_file" accept=".csv" required></label>
+    </p>
+    <button type="submit">提交 / 重报</button>
+  </form>
+</section>
+
+<section class="card">
+  <h2>当前判定概览(目标种:{{ target }})</h2>
+  <table>
+    <tr><th>复访</th><th>判定为 1(检出目标种)</th><th>判定为 0(排除目标种)</th><th>留空(待定)</th></tr>
+    {% for s in status.summary %}
+    <tr>
+      <td>第 {{ s.visit }} 次复访</td>
+      <td>{{ s.n_one }}</td><td>{{ s.n_zero }}</td><td>{{ s.n_blank }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  <p>
+    <a class="button-like" href="{{ url_for('revisit.download') }}">下载判定 CSV(每样方一行,两次复访各一列)</a>
+  </p>
+</section>
+
+<section class="card">
+  <h2>已提交批次</h2>
+  {% if status.batches %}
+  <table>
+    <tr><th>队名</th><th>复访次</th><th>格记录条数</th><th>提交时间(UTC)</th></tr>
+    {% for b in status.batches %}
+    <tr>
+      <td>{{ b.team }}</td><td>第 {{ b.visit }} 次</td>
+      <td>{{ b.n_rows }}</td><td>{{ b.created_at }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}
+  <p class="meta">尚无任何批次。</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>最近批次事件</h2>
+  {% if status.events %}
+  <table>
+    <tr><th>时间(UTC)</th><th>队名</th><th>复访次</th><th>动作</th><th>记录条数</th><th>重判样方数</th></tr>
+    {% for e in status.events %}
+    <tr>
+      <td>{{ e.created_at }}</td><td>{{ e.team }}</td><td>第 {{ e.visit }} 次</td>
+      <td>{% if e.action == 'replace' %}重报替换{% else %}首次提交{% endif %}</td>
+      <td>{{ e.n_rows }}</td><td>{{ e.n_rejudged }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}
+  <p class="meta">尚无事件。</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>网页试传样例(目标种请先选为「栓皮栎」)</h2>
+  <ol>
+    <li>下载
+      <a href="{{ url_for('revisit.sample_file', filename='revisit_a_v1.csv') }}">甲队·第1次复访(初报)</a>
+      和
+      <a href="{{ url_for('revisit.sample_file', filename='revisit_b_v1.csv') }}">乙队·第1次复访</a>,
+      分别选「甲队 / 第 1 次」「乙队 / 第 1 次」上传,观察四格由两队合并判定。</li>
+    <li>下载
+      <a href="{{ url_for('revisit.sample_file', filename='revisit_a_v1_replace.csv') }}">甲队·第1次复访(换报)</a>,
+      仍选「甲队 / 第 1 次」重报:只重判新旧表涉及的样方,乙队的样方结果不变。</li>
+    <li>下载
+      <a href="{{ url_for('revisit.sample_file', filename='revisit_a_v2.csv') }}">甲队·第2次复访</a>,
+      选「甲队 / 第 2 次」上传。</li>
+    <li>点击「下载判定 CSV」核对:每个样方一行、两次复访各一列,含 1 / 0 / 留空三种结果。</li>
+  </ol>
+</section>
+</main>
+</body>
+</html>

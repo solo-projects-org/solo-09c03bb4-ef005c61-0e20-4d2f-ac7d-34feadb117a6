@@ -3,4 +3,9 @@ services:
     build: .
     ports:
       - "8000:8000"
+    volumes:
+      - revisit_data:/app/instance
     restart: unless-stopped
+
+volumes:
+  revisit_data:

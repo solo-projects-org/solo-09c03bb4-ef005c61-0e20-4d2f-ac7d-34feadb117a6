@@ -5,6 +5,7 @@ import os
 from flask import Flask, abort, render_template, request, send_from_directory
 
 from analysis import run_analysis
+from revisit_web import bp as revisit_bp
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 SAMPLE_DIR = os.path.join(BASE_DIR, "sample_data")
@@ -13,6 +14,7 @@ SAMPLE_CANDIDATES = "candidates.csv"
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 2 * 1024 * 1024  # 2 MB 足够覆盖本问题规模
+app.register_blueprint(revisit_bp)
 
 
 @app.template_filter("fmt")
