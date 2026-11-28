@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>样地植物丰富度比较</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<main>
+<h1>林地恢复调查:两片样地植物丰富度比较</h1>
+
+<section class="card">
+  <h2>上传数据</h2>
+  <form method="post" action="{{ url_for('analyze') }}" enctype="multipart/form-data">
+    <p>
+      <label>记录表 CSV(列:样地、样方号、暂定种号;空样方也列一行,暂定种号留空):<br>
+      <input type="file" name="records_file" accept=".csv" required></label>
+    </p>
+    <p>
+      <label>候选表 CSV(列:暂定种号、候选物种;每个候选占一行):<br>
+      <input type="file" name="candidates_file" accept=".csv" required></label>
+    </p>
+    <button type="submit">开始分析</button>
+  </form>
+</section>
+
+<section class="card">
+  <h2>没有数据?试试内置样例</h2>
+  <p>样例:恢复区甲 6 个样方、恢复区乙 8 个样方(含 1 个空样方),3 个暂定种有多个候选,共 12 套合法鉴定。</p>
+  <form method="post" action="{{ url_for('analyze') }}" class="inline">
+    <input type="hidden" name="use_sample" value="1">
+    <button type="submit">使用内置样例分析</button>
+    <a class="button-like" href="{{ url_for('sample_file', filename='records.csv') }}">下载样例记录表</a>
+    <a class="button-like" href="{{ url_for('sample_file', filename='candidates.csv') }}">下载样例候选表</a>
+  </form>
+</section>
+
+<section class="card">
+  <h2>方法与限制</h2>
+  <ul>
+    <li>每片样地至多 20 个样方;至多 8 个暂定种有多个候选;每个暂定种至多 3 个候选。</li>
+    <li>同一暂定种的所有记录统一定为其中一个候选;同一物种在同一样方只计一次。</li>
+    <li>从两片样地分别等概率、不放回地抽取相同数量的样方;抽 k 个样方时检出物种数的期望为
+        E(k) = Σ<sub>s</sub>(1 − C(n−c<sub>s</sub>, k) / C(n, k)),其中 c<sub>s</sub> 为物种 s 出现的样方数。</li>
+    <li>枚举全部合法鉴定(至多 3<sup>8</sup> = 6561 套),对每个 k = 1..min(n<sub>1</sub>, n<sub>2</sub>)
+        用整数精确比较两地期望,逐档给出「始终更丰富 / 始终持平 / 结论随鉴定而变」;
+        结论有变时给出两套导致不同排序的鉴定。</li>
+    <li>资料不符合要求时指出问题,当次不给结论。</li>
+  </ul>
+</section>
+</main>
+</body>
+</html>

@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>分析结果 - 样地植物丰富度比较</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<main>
+<h1>分析结果</h1>
+<p class="meta">数据来源:{{ source }}({{ records_name }} / {{ candidates_name }})</p>
+
+{% if result.errors %}
+<div class="errors">
+  <h2>资料有误,当次不给结论</h2>
+  <ul>
+    {% for e in result.errors %}<li>{{ e }}</li>{% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+{% if result.warnings %}
+<div class="warnings">
+  <h2>提醒(不影响本次结论)</h2>
+  <ul>
+    {% for w in result.warnings %}<li>{{ w }}</li>{% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+{% if not result.errors %}
+<section class="card">
+  <h2>数据概要</h2>
+  <table>
+    <tr><th>样地</th><th>样方数</th><th>空样方数</th><th>记录条数</th><th>涉及暂定种数</th></tr>
+    {% for p in result.summary.plots %}
+    <tr>
+      <td>{{ p.name }}</td><td>{{ p.n_quadrats }}</td><td>{{ p.n_empty }}</td>
+      <td>{{ p.n_records }}</td><td>{{ p.n_tentative }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  <p>
+    多候选暂定种 {{ result.summary.ambiguous|length }} 个,
+    单候选(鉴定已确定)暂定种 {{ result.summary.n_determined }} 个,
+    合法鉴定共 {{ result.summary.n_combos }} 套。
+  </p>
+  {% if result.summary.ambiguous %}
+  <table>
+    <tr><th>多候选暂定种</th><th>候选物种</th></tr>
+    {% for a in result.summary.ambiguous %}
+    <tr><td>{{ a.species }}</td><td>{{ a.candidates|join('、') }}</td></tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>逐抽样量比较(每地各抽 k 个样方,k = 1 ~ {{ result.summary.k_max }})</h2>
+  <table class="results">
+    <tr>
+      <th>抽样量 k</th>
+      <th>结论(对所有合法鉴定)</th>
+      <th>「{{ result.summary.plot_a }}」期望物种数范围</th>
+      <th>「{{ result.summary.plot_b }}」期望物种数范围</th>
+    </tr>
+    {% for row in result.rows %}
+    <tr class="{{ row.verdict }}">
+      <td>{{ row.k }}</td>
+      <td>
+        {% if row.verdict == 'a_richer' %}「{{ result.summary.plot_a }}」始终更丰富
+        {% elif row.verdict == 'b_richer' %}「{{ result.summary.plot_b }}」始终更丰富
+        {% elif row.verdict == 'tie' %}两地始终持平
+        {% else %}结论随鉴定而变{% endif %}
+      </td>
+      <td>{{ row.min_a|fmt }} ~ {{ row.max_a|fmt }}</td>
+      <td>{{ row.min_b|fmt }} ~ {{ row.max_b|fmt }}</td>
+    </tr>
+    {% if row.verdict == 'varies' %}
+    <tr class="examples">
+      <td></td>
+      <td colspan="3">
+        导致不同排序的两套鉴定(未列出的暂定种只有一个候选,鉴定固定):
+        <ol>
+          {% for ex in row.examples %}
+          <li>
+            {% for sp, c in ex.identification.items() %}{{ sp }} → {{ c }}{% if not loop.last %},{% endif %}{% endfor %}
+            :「{{ result.summary.plot_a }}」期望 {{ ex.e_a|fmt }},
+            「{{ result.summary.plot_b }}」期望 {{ ex.e_b|fmt }}
+            ({% if ex.sign > 0 %}「{{ result.summary.plot_a }}」更丰富
+            {% elif ex.sign < 0 %}「{{ result.summary.plot_b }}」更丰富
+            {% else %}两地持平{% endif %})
+          </li>
+          {% endfor %}
+        </ol>
+      </td>
+    </tr>
+    {% endif %}
+    {% endfor %}
+  </table>
+</section>
+{% endif %}
+
+<p><a href="{{ url_for('index') }}">← 返回重新分析</a></p>
+</main>
+</body>
+</html>
